@@ -1,4 +1,3 @@
-// components/BubbleTeaCard.js
 import React from 'react';
 import {StyleSheet, View, Text, TouchableOpacity, Share, Alert, Platform} from 'react-native';
 
@@ -13,10 +12,8 @@ export default function BubbleTeaCard({
                                           onDeleteNote
                                       }) {
 
-    // EIS: Gegevens samen met de andere informatie over de hotspot delen (Share)
     const handleShare = async () => {
         try {
-            // We voegen de persoonlijke notitie/tip toe aan het deelbericht als deze bestaat
             const noteText = note ? `\nMijn persoonlijke boba-tip: "${note}"` : '';
 
             await Share.share({
@@ -27,10 +24,8 @@ export default function BubbleTeaCard({
         }
     };
 
-    // EIS: Lokale gegevens bewerken (Edit)
     const handleEditNote = () => {
         if (Platform.OS === 'ios') {
-            // iOS ondersteunt standaard een mooie native invul-popup
             Alert.prompt(
                 "Boba Tip Toevoegen",
                 `Wat is je favoriete bestelling bij ${item.title}?`,
@@ -42,18 +37,15 @@ export default function BubbleTeaCard({
                 note || ""
             );
         } else {
-            // Android fallback: Aangezien Alert.prompt exclusief iOS is, kun je dit zo opvangen of via een custom TextInput
             Alert.alert(
                 "Tip Toevoegen",
                 "Typ je tip in het invoerveld (Werkt via iOS prompt, voeg hier eventueel een invoer-modal toe)",
                 [{text: "OK"}]
             );
-            // Tip: Mocht je op Android testen, laat het me weten. Dan maken we een snelle Modal-popup!
             onSaveNote(item.id, "Mijn favoriete Matcha Latte!");
         }
     };
 
-    // EIS: Lokale gegevens wissen (Delete)
     const handleDeleteConfirmation = () => {
         Alert.alert(
             "Tip wissen",
@@ -80,7 +72,6 @@ export default function BubbleTeaCard({
                         {item.description}
                     </Text>
 
-                    {/* Toon de lokale notitie als deze bestaat */}
                     {note ? (
                         <View style={[styles.noteContainer, isDark ? styles.darkNote : styles.lightNote]}>
                             <Text style={[styles.noteText, isDark ? styles.darkText : styles.lightText]}>
@@ -95,7 +86,6 @@ export default function BubbleTeaCard({
                 </TouchableOpacity>
             </View>
 
-            {/* Actiebalk onderaan het kaartje */}
             <View style={[styles.actionRow, {borderTopColor: isDark ? '#3d3430' : '#E8DDD5'}]}>
                 <TouchableOpacity style={[styles.chip, isDark ? styles.darkChip : styles.lightChip]}
                                   onPress={handleEditNote}>

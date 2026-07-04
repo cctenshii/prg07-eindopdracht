@@ -80,7 +80,7 @@ export default function ListScreen({navigation}) {
                         item={item}
                         isDark={isDark}
                         isFavorite={favorites.includes(item.id)}
-                        note={notes[item.id]} // Zorgt dat de opgeslagen tip getoond wordt!
+                        note={notes[item.id]}
                         onPress={() => handleSelectHotspot(item)}
                         onFavoritePress={() => toggleFavorite(item.id)}
                         onSaveNote={saveNote}
