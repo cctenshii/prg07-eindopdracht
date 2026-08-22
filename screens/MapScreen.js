@@ -1,23 +1,40 @@
-import React, {useEffect, useState, useRef, useContext} from 'react';
-import {StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, Platform} from 'react-native';
-import MapView, {Polyline} from "react-native-maps";
+import React, {useEffect, useState, useRef, useContext, useMemo} from 'react';
+import {StyleSheet, View, Text, ActivityIndicator, TouchableOpacity} from 'react-native';
+import MapView, {Polyline} from 'react-native-maps';
 import * as Location from 'expo-location';
 import {AppContext} from '../context/AppContext';
 import CustomMarker from '../components/CustomMarker';
+import {getText} from '../i18n/translations';
+
+const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const earthRadius = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return earthRadius * c * 1000;
+};
 
 export default function MapScreen({route}) {
     const [location, setLocation] = useState(null);
     const [errorMsg, setErrorMsg] = useState(null);
     const [hotspots, setHotspots] = useState([]);
     const [loadingHotspots, setLoadingHotspots] = useState(true);
+    const [routeMode, setRouteMode] = useState(false);
+    const [selectedTarget, setSelectedTarget] = useState(route.params?.targetLocation ?? null);
 
-    const {theme, cachedHotspots} = useContext(AppContext);
-
+    const {theme, layoutMode, language, cachedHotspots} = useContext(AppContext);
     const mapRef = useRef(null);
     const watchRef = useRef(null);
     const zoomRef = useRef({latitudeDelta: 0.01, longitudeDelta: 0.01});
-
-    const targetLocation = route.params?.targetLocation;
+    const strings = {
+        routeTo: getText(language, 'routeTo'),
+        startNavigation: getText(language, 'startNavigation'),
+        routeDistance: getText(language, 'routeDistance')
+    };
 
     useEffect(() => {
         const url = 'https://gist.githubusercontent.com/cctenshii/201ef5dab9b07a8dc6d05c1e692b1706/raw/bubbletea.json' + `?t=${Date.now()}`;
@@ -37,6 +54,10 @@ export default function MapScreen({route}) {
     }, [cachedHotspots]);
 
     useEffect(() => {
+        setSelectedTarget(route.params?.targetLocation ?? null);
+    }, [route.params?.targetLocation]);
+
+    useEffect(() => {
         const startTracking = async () => {
             let {status} = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') {
@@ -52,7 +73,7 @@ export default function MapScreen({route}) {
                 },
                 (newLocation) => {
                     setLocation(newLocation);
-                    if (!targetLocation && mapRef.current && !location) {
+                    if (!selectedTarget && mapRef.current && !location) {
                         mapRef.current.animateToRegion({
                             latitude: newLocation.coords.latitude,
                             longitude: newLocation.coords.longitude,
@@ -69,41 +90,69 @@ export default function MapScreen({route}) {
         return () => {
             if (watchRef.current) watchRef.current.remove();
         };
-    }, [targetLocation]);
+    }, [selectedTarget]);
 
     useEffect(() => {
-        if (targetLocation && mapRef.current) {
+        if (selectedTarget && mapRef.current) {
             mapRef.current.animateToRegion({
-                latitude: Number(targetLocation.latitude),
-                longitude: Number(targetLocation.longitude),
+                latitude: Number(selectedTarget.latitude),
+                longitude: Number(selectedTarget.longitude),
                 latitudeDelta: 0.005,
                 longitudeDelta: 0.005,
             }, 1500);
         }
-    }, [targetLocation]);
+    }, [selectedTarget]);
 
-    const handleStartNavigation = () => {
-        if (!targetLocation) return;
-        const lat = Number(targetLocation.latitude);
-        const lng = Number(targetLocation.longitude);
-        const label = encodeURIComponent(targetLocation.title);
+    const routeDistance = useMemo(() => {
+        if (!location || !selectedTarget) return null;
 
-        const webUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-        const nativeUrl = Platform.select({
-            ios: `maps:0,0?q=${label}@${lat},${lng}`,
-            android: `geo:0,0?q=${lat},${lng}(${label})`
-        });
+        const meters = calculateDistance(
+            location.coords.latitude,
+            location.coords.longitude,
+            Number(selectedTarget.latitude),
+            Number(selectedTarget.longitude)
+        );
 
-        Linking.canOpenURL(nativeUrl).then((supported) => {
-            if (supported) {
-                Linking.openURL(nativeUrl);
-            } else {
-                Linking.openURL(webUrl);
+        return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+    }, [location, selectedTarget]);
+
+    const handleRouteFocus = () => {
+        if (!location || !selectedTarget || !mapRef.current) return;
+
+        setRouteMode(true);
+        mapRef.current.fitToCoordinates(
+            [
+                {latitude: location.coords.latitude, longitude: location.coords.longitude},
+                {latitude: Number(selectedTarget.latitude), longitude: Number(selectedTarget.longitude)}
+            ],
+            {
+                edgePadding: {
+                    top: 120,
+                    right: 70,
+                    bottom: 220,
+                    left: 70,
+                },
+                animated: true,
             }
-        }).catch(() => Linking.openURL(webUrl));
+        );
+    };
+
+    const handleExitRouteMode = () => {
+        setRouteMode(false);
+        setSelectedTarget(null);
+
+        if (!mapRef.current || !location) return;
+
+        mapRef.current.animateToRegion({
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            latitudeDelta: 0.05,
+            longitudeDelta: 0.05,
+        }, 1000);
     };
 
     const isDark = theme === 'dark';
+    const overlayPadding = layoutMode === 'compact' ? 10 : layoutMode === 'large' ? 20 : 16;
 
     return (
         <View style={[styles.container, isDark ? styles.darkContainer : styles.lightContainer]}>
@@ -127,11 +176,11 @@ export default function MapScreen({route}) {
                     <CustomMarker key={hotspot.id.toString()} hotspot={hotspot}/>
                 ))}
 
-                {location && targetLocation && (
+                {location && selectedTarget && (
                     <Polyline
                         coordinates={[
                             {latitude: location.coords.latitude, longitude: location.coords.longitude},
-                            {latitude: Number(targetLocation.latitude), longitude: Number(targetLocation.longitude)}
+                            {latitude: Number(selectedTarget.latitude), longitude: Number(selectedTarget.longitude)}
                         ]}
                         strokeColor={isDark ? '#E5C1A3' : '#B87D4B'}
                         strokeWidth={4}
@@ -140,18 +189,35 @@ export default function MapScreen({route}) {
                 )}
             </MapView>
 
-            {targetLocation && (
-                <View style={[styles.navigationOverlay, isDark ? styles.darkOverlay : styles.lightOverlay]}>
-                    <Text style={[styles.overlayTitle, isDark ? styles.darkText : styles.lightText]}>
-                        Route naar: {targetLocation.title}
+            {selectedTarget && (
+                <View style={[styles.navigationOverlay, isDark ? styles.darkOverlay : styles.lightOverlay, {padding: overlayPadding}]}>
+                    <Text style={[styles.overlayTitle, isDark ? styles.darkText : styles.lightText, layoutMode === 'large' && styles.largeOverlayText]}>
+                        {strings.routeTo}: {selectedTarget.title}
                     </Text>
-                    <TouchableOpacity
-                        style={[styles.routeButton, {backgroundColor: isDark ? '#E5C1A3' : '#B87D4B'}]}
-                        onPress={handleStartNavigation}
-                    >
-                        <Text style={[styles.routeButtonText, {color: isDark ? '#2c2523' : '#ffffff'}]}>🧋 Start
-                            Navigatie</Text>
-                    </TouchableOpacity>
+                    {routeDistance && (
+                        <Text style={[styles.distanceText, isDark ? styles.darkText : styles.lightText]}>
+                            {strings.routeDistance}: {routeDistance}
+                        </Text>
+                    )}
+                    {routeMode ? (
+                        <TouchableOpacity
+                            style={[styles.routeButton, {backgroundColor: '#8A766F'}]}
+                            onPress={handleExitRouteMode}
+                        >
+                            <Text style={[styles.routeButtonText, {color: '#ffffff'}]}>
+                                ↩️ Terug naar kaart
+                            </Text>
+                        </TouchableOpacity>
+                    ) : (
+                        <TouchableOpacity
+                            style={[styles.routeButton, {backgroundColor: isDark ? '#E5C1A3' : '#B87D4B'}]}
+                            onPress={handleRouteFocus}
+                        >
+                            <Text style={[styles.routeButtonText, {color: isDark ? '#2c2523' : '#ffffff'}]}>
+                                🧋 {strings.startNavigation}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
             )}
         </View>
@@ -164,6 +230,7 @@ const styles = StyleSheet.create({
     darkContainer: {backgroundColor: '#2c2523'},
     lightText: {color: '#4A3E3D'},
     darkText: {color: '#F7F1EC'},
+    largeOverlayText: {fontSize: 18},
     map: {width: '100%', height: '100%'},
     errorText: {
         position: 'absolute', top: 50, left: 20, right: 20,
@@ -173,12 +240,13 @@ const styles = StyleSheet.create({
     loader: {position: 'absolute', top: 20, right: 20, zIndex: 10},
     navigationOverlay: {
         position: 'absolute', bottom: 20, left: 20, right: 20,
-        padding: 16, borderRadius: 20, elevation: 5, alignItems: 'center',
+        borderRadius: 20, elevation: 5, alignItems: 'center',
         shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.1, shadowRadius: 8,
     },
     lightOverlay: {backgroundColor: '#ffffff', shadowColor: '#B87D4B'},
     darkOverlay: {backgroundColor: '#3d3430', shadowColor: '#000'},
-    overlayTitle: {fontSize: 15, fontWeight: '700', marginBottom: 12, textAlign: 'center'},
+    overlayTitle: {fontSize: 15, fontWeight: '700', marginBottom: 8, textAlign: 'center'},
+    distanceText: {fontSize: 13, fontWeight: '600', marginBottom: 12, textAlign: 'center'},
     routeButton: {paddingVertical: 12, paddingHorizontal: 24, borderRadius: 14, width: '100%', alignItems: 'center'},
     routeButtonText: {fontSize: 15, fontWeight: '700'}
 });

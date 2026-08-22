@@ -2,6 +2,7 @@ import React, {useEffect, useState, useContext} from 'react';
 import {StyleSheet, View, Text, FlatList, ActivityIndicator} from 'react-native';
 import {AppContext} from '../context/AppContext';
 import BubbleTeaCard from '../components/BubbleTeaCard';
+import {getText} from '../i18n/translations';
 
 export default function ListScreen({navigation}) {
     const [hotspots, setHotspots] = useState([]);
@@ -10,6 +11,8 @@ export default function ListScreen({navigation}) {
 
     const {
         theme,
+        layoutMode,
+        language,
         favorites,
         toggleFavorite,
         notes,
@@ -19,6 +22,13 @@ export default function ListScreen({navigation}) {
         updateHotspotCache
     } = useContext(AppContext);
 
+    const strings = {
+        offlineBanner: getText(language, 'offlineBanner'),
+        hotspotsTitle: getText(language, 'hotspotsTitle')
+    };
+
+    const layoutPadding = layoutMode === 'compact' ? 10 : layoutMode === 'large' ? 20 : 16;
+
     useEffect(() => {
         const url = 'https://gist.githubusercontent.com/cctenshii/201ef5dab9b07a8dc6d05c1e692b1706/raw/bubbletea.json' + `?t=${Date.now()}`;
 
@@ -27,6 +37,7 @@ export default function ListScreen({navigation}) {
             .then((data) => {
                 setHotspots(data);
                 updateHotspotCache(data);
+                setIsOffline(false);
                 setLoading(false);
             })
             .catch((error) => {
@@ -50,12 +61,12 @@ export default function ListScreen({navigation}) {
     };
 
     const isDark = theme === 'dark';
-    const containerStyle = [styles.container, isDark ? styles.darkContainer : styles.lightContainer];
+    const containerStyle = [styles.container, isDark ? styles.darkContainer : styles.lightContainer, {padding: layoutPadding}];
     const textStyle = isDark ? styles.darkText : styles.lightText;
 
     if (loading) {
         return (
-            <View style={[styles.container, styles.center, isDark ? styles.darkContainer : styles.lightContainer]}>
+            <View style={[styles.container, styles.center, isDark ? styles.darkContainer : styles.lightContainer, {padding: layoutPadding}]}>
                 <ActivityIndicator size="large" color={isDark ? '#E5C1A3' : '#B87D4B'}/>
             </View>
         );
@@ -65,11 +76,11 @@ export default function ListScreen({navigation}) {
         <View style={containerStyle}>
             {isOffline && (
                 <View style={styles.offlineBanner}>
-                    <Text style={styles.offlineText}>🍂 Je bent offline. Opgeslagen hotspots worden getoond.</Text>
+                    <Text style={styles.offlineText}>🍂 {strings.offlineBanner}</Text>
                 </View>
             )}
 
-            <Text style={[styles.title, textStyle]}>Den Haag Bubble Tea Hotspots</Text>
+            <Text style={[styles.title, textStyle, layoutMode === 'large' && styles.largeTitle]}>{strings.hotspotsTitle}</Text>
 
             <FlatList
                 data={hotspots}
@@ -79,6 +90,7 @@ export default function ListScreen({navigation}) {
                     <BubbleTeaCard
                         item={item}
                         isDark={isDark}
+                        layoutMode={layoutMode}
                         isFavorite={favorites.includes(item.id)}
                         note={notes[item.id]}
                         onPress={() => handleSelectHotspot(item)}
@@ -93,11 +105,12 @@ export default function ListScreen({navigation}) {
 }
 
 const styles = StyleSheet.create({
-    container: {flex: 1, padding: 16},
+    container: {flex: 1},
     center: {justifyContent: 'center', alignItems: 'center'},
     lightContainer: {backgroundColor: '#FDFBF9'},
     darkContainer: {backgroundColor: '#2c2523'},
     title: {fontSize: 22, fontWeight: 'bold', marginBottom: 16, textAlign: 'center'},
+    largeTitle: {fontSize: 28},
     lightText: {color: '#4A3E3D'},
     darkText: {color: '#F7F1EC'},
     offlineBanner: {

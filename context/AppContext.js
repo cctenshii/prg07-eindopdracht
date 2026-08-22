@@ -5,6 +5,8 @@ export const AppContext = createContext();
 
 export const AppProvider = ({children}) => {
     const [theme, setTheme] = useState('light');
+    const [layoutMode, setLayoutMode] = useState('classic');
+    const [language, setLanguage] = useState('nl');
     const [favorites, setFavorites] = useState([]);
     const [notes, setNotes] = useState({});
     const [cachedHotspots, setCachedHotspots] = useState([]);
@@ -12,27 +14,42 @@ export const AppProvider = ({children}) => {
     useEffect(() => {
         const loadStoredData = async () => {
             try {
-                const savedTheme = await AsyncStorage.getItem('theme');
+                const [savedTheme, savedLayoutMode, savedLanguage, savedFavorites, savedNotes, savedCache] = await Promise.all([
+                    AsyncStorage.getItem('theme'),
+                    AsyncStorage.getItem('layoutMode'),
+                    AsyncStorage.getItem('language'),
+                    AsyncStorage.getItem('favorites'),
+                    AsyncStorage.getItem('notes'),
+                    AsyncStorage.getItem('cachedHotspots')
+                ]);
+
                 if (savedTheme) setTheme(savedTheme);
-
-                const savedFavorites = await AsyncStorage.getItem('favorites');
+                if (savedLayoutMode) setLayoutMode(savedLayoutMode);
+                if (savedLanguage) setLanguage(savedLanguage);
                 if (savedFavorites) setFavorites(JSON.parse(savedFavorites));
-
-                const savedNotes = await AsyncStorage.getItem('notes');
                 if (savedNotes) setNotes(JSON.parse(savedNotes));
-
-                const savedCache = await AsyncStorage.getItem('cachedHotspots');
                 if (savedCache) setCachedHotspots(JSON.parse(savedCache));
             } catch (error) {
-                console.error("Fout bij het laden van lokale data:", error);
+                console.error('Fout bij het laden van lokale data:', error);
             }
         };
+
         loadStoredData();
     }, []);
 
     const toggleTheme = async (newTheme) => {
         setTheme(newTheme);
         await AsyncStorage.setItem('theme', newTheme);
+    };
+
+    const updateLayoutMode = async (newMode) => {
+        setLayoutMode(newMode);
+        await AsyncStorage.setItem('layoutMode', newMode);
+    };
+
+    const updateLanguage = async (newLanguage) => {
+        setLanguage(newLanguage);
+        await AsyncStorage.setItem('language', newLanguage);
     };
 
     const toggleFavorite = async (hotspotId) => {
@@ -69,6 +86,10 @@ export const AppProvider = ({children}) => {
             value={{
                 theme,
                 toggleTheme,
+                layoutMode,
+                updateLayoutMode,
+                language,
+                updateLanguage,
                 favorites,
                 toggleFavorite,
                 notes,

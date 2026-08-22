@@ -1,19 +1,26 @@
 import React, {useContext} from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {AppContext} from '../context/AppContext';
+import {getText} from '../i18n/translations';
 
-import MapScreen from "../screens/MapScreen";
-import ListScreen from "../screens/ListScreen";
-import SettingsScreen from "../screens/SettingsScreen";
+import MapScreen from '../screens/MapScreen';
+import ListScreen from '../screens/ListScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
-    const {theme} = useContext(AppContext);
+    const {theme, language} = useContext(AppContext);
     const isDark = theme === 'dark';
+    const strings = {
+        map: getText(language, 'map'),
+        hotspots: getText(language, 'hotspots'),
+        settings: getText(language, 'settings')
+    };
 
     return (
         <Tab.Navigator
+            id="mainTabNavigator"
             screenOptions={{
                 tabBarHideOnKeyboard: true,
                 tabBarStyle: {
@@ -36,9 +43,9 @@ export default function TabNavigator() {
                 }
             }}
         >
-            <Tab.Screen name="Kaart" component={MapScreen}/>
-            <Tab.Screen name="Hotspots" component={ListScreen}/>
-            <Tab.Screen name="Instellingen" component={SettingsScreen}/>
+            <Tab.Screen name={strings.map} component={MapScreen}/>
+            <Tab.Screen name={strings.hotspots} component={ListScreen}/>
+            <Tab.Screen name={strings.settings} component={SettingsScreen}/>
         </Tab.Navigator>
     );
 }
